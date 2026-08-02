@@ -434,6 +434,29 @@ class FreshRSSClient:
         response = await self._request("POST", "reader/api/0/edit-tag", data=data)
         return EditResponse(status=response.text.strip())
     
+    async def remove_label(self, item_ids: List[str], label: str) -> EditResponse:
+        """Remove label from articles.
+
+        Args:
+            item_ids: List of article IDs
+            label: Label name (without user/-/label/ prefix)
+
+        Returns:
+            Edit response
+        """
+        if not self.edit_token:
+            await self.get_token()
+
+        data = [
+            ("T", self.edit_token),
+            ("r", f"user/-/label/{label}"),
+        ]
+        for item_id in item_ids:
+            data.append(("i", item_id))
+
+        response = await self._request("POST", "reader/api/0/edit-tag", data=data)
+        return EditResponse(status=response.text.strip())
+        
     async def subscribe(self, feed_url: str, title: Optional[str] = None, folder: Optional[str] = None) -> EditResponse:
         """Subscribe to a new feed.
         

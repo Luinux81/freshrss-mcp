@@ -410,6 +410,24 @@ async def freshrss_add_label(params: AddLabelParams) -> Dict[str, Any]:
             "error": str(e)
         }
 
+@mcp.tool()
+async def freshrss_remove_label(params: AddLabelParams) -> Dict[str, Any]:
+    """Remove label from articles."""
+    try:
+        client = await ensure_authenticated()
+        response = await client.remove_label(params.article_ids, params.label)
+        
+        return {
+            "success": True,
+            "message": f"Removed label '{params.label}' from {len(params.article_ids)} article(s)",
+            "status": response.status
+        }
+    except Exception as e:
+        logger.error(f"Failed to remove label: {e}")
+        return {
+            "success": False,
+            "error": str(e)
+        }
 
 @mcp.tool()
 async def freshrss_subscribe(params: SubscribeParams) -> Dict[str, Any]:
