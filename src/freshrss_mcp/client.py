@@ -137,10 +137,10 @@ class FreshRSSClient:
             response.raise_for_status()
             return response
         except httpx.HTTPStatusError as e:
-            logger.error(f"HTTP error {e.response.status_code}: {e.response.text}")
+            logger.error("FreshRSS HTTP error %s", e.response.status_code)
             raise APIError(f"HTTP {e.response.status_code}: {e.response.text}") from e
         except httpx.RequestError as e:
-            logger.error(f"Request error: {e}")
+            logger.error("FreshRSS request failed")
             raise APIError(f"Request failed: {e}") from e
     
     async def authenticate(self) -> AuthResponse:
@@ -320,6 +320,14 @@ class FreshRSSClient:
             updated=data.get("updated"),
         )
     
+    def _edit_response(self, response: Response) -> EditResponse:
+        """Remove credentials from upstream edit status text."""
+        status = response.text.strip()
+        for secret in (self.auth_token, self.edit_token, self.api_password):
+            if secret and secret in status:
+                return EditResponse(status="FreshRSS returned a sensitive status")
+        return EditResponse(status=status)
+
     async def mark_as_read(self, item_ids: List[str]) -> EditResponse:
         """Mark articles as read.
         
@@ -342,7 +350,7 @@ class FreshRSSClient:
             data.append(("i", item_id))
 
         response = await self._request("POST", "reader/api/0/edit-tag", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
 
     async def mark_as_unread(self, item_ids: List[str]) -> EditResponse:
         """Mark articles as unread.
@@ -365,7 +373,7 @@ class FreshRSSClient:
             data.append(("i", item_id))
 
         response = await self._request("POST", "reader/api/0/edit-tag", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
 
     async def star_article(self, item_ids: List[str]) -> EditResponse:
         """Star articles.
@@ -387,7 +395,7 @@ class FreshRSSClient:
             data.append(("i", item_id))
 
         response = await self._request("POST", "reader/api/0/edit-tag", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
 
     async def unstar_article(self, item_ids: List[str]) -> EditResponse:
         """Unstar articles.
@@ -409,7 +417,7 @@ class FreshRSSClient:
             data.append(("i", item_id))
 
         response = await self._request("POST", "reader/api/0/edit-tag", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
 
     async def add_label(self, item_ids: List[str], label: str) -> EditResponse:
         """Add label to articles.
@@ -432,7 +440,7 @@ class FreshRSSClient:
             data.append(("i", item_id))
 
         response = await self._request("POST", "reader/api/0/edit-tag", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
     
     async def remove_label(self, item_ids: List[str], label: str) -> EditResponse:
         """Remove label from articles.
@@ -455,7 +463,7 @@ class FreshRSSClient:
             data.append(("i", item_id))
 
         response = await self._request("POST", "reader/api/0/edit-tag", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
         
     async def subscribe(self, feed_url: str, title: Optional[str] = None, folder: Optional[str] = None) -> EditResponse:
         """Subscribe to a new feed.
@@ -483,7 +491,7 @@ class FreshRSSClient:
             data["a"] = f"user/-/label/{folder}"
         
         response = await self._request("POST", "reader/api/0/subscription/edit", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
     
     async def unsubscribe(self, feed_url: str) -> EditResponse:
         """Unsubscribe from a feed.
@@ -504,4 +512,4 @@ class FreshRSSClient:
         }
         
         response = await self._request("POST", "reader/api/0/subscription/edit", data=data)
-        return EditResponse(status=response.text.strip())
+        return self._edit_response(response)
