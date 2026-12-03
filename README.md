@@ -76,7 +76,7 @@ freshrss-mcp --http
 **Output:**
 ```
 INFO:freshrss_mcp.server:🚀 FreshRSS MCP Server starting on http://localhost:8000
-INFO:freshrss_mcp.server:📋 13 MCP tools loaded for FreshRSS management
+INFO:freshrss_mcp.server:📋 12 MCP tools loaded for FreshRSS management
 INFO:     Uvicorn running on http://localhost:8000 (Press CTRL+C to quit)
 ```
 
@@ -137,18 +137,10 @@ Add the FreshRSS MCP server to your Claude Desktop configuration:
 ### Authentication
 
 #### `freshrss_authenticate`
-Authenticate with your FreshRSS instance. Can use environment variables or explicit parameters.
+Authenticate with the FreshRSS instance configured through the server environment variables. Write operations retrieve the edit token internally.
 
 ```python
-# Using environment variables
 await freshrss_authenticate()
-
-# Using explicit parameters
-await freshrss_authenticate({
-    "base_url": "https://freshrss.example.com",
-    "email": "user@example.com",
-    "api_password": "your-api-password"
-})
 ```
 
 ### Folder Management

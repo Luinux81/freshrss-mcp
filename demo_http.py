@@ -14,7 +14,7 @@ def demo_http_server():
     print("📍 Server will run on: http://localhost:8000")
     print("🔧 Virtual environment: ACTIVATED")
     print("📡 Transport: Streamable HTTP")
-    print("🛠️  Tools: 13 FreshRSS management tools")
+    print("🛠️  Tools: 12 FreshRSS management tools")
     print()
     
     # Start the server

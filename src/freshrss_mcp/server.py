@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
-from .client import FreshRSSClient, FreshRSSError, AuthenticationError
+from .client import FreshRSSClient, AuthenticationError
 
 # Load environment variables
 load_dotenv()
@@ -23,13 +23,7 @@ mcp = FastMCP("FreshRSS MCP Server")
 
 # Global client instance
 client: Optional[FreshRSSClient] = None
-
-
-class AuthenticateParams(BaseModel):
-    """Parameters for authentication."""
-    base_url: Optional[str] = Field(None, description="FreshRSS instance URL (uses env if not provided)")
-    email: Optional[str] = Field(None, description="User email (uses env if not provided)")
-    api_password: Optional[str] = Field(None, description="API password (uses env if not provided)")
+authentication_lock = asyncio.Lock()
 
 
 class GetArticlesParams(BaseModel):
@@ -67,85 +61,43 @@ class UnsubscribeParams(BaseModel):
 
 
 async def ensure_authenticated():
-    """Ensure the client is authenticated."""
+    """Initialize the shared client using the server environment."""
     global client
-    if client is None:
-        # Try to create client from environment variables
-        base_url = os.getenv("FRESHRSS_URL")
-        email = os.getenv("FRESHRSS_EMAIL")
-        api_password = os.getenv("FRESHRSS_API_PASSWORD")
-        
-        if not all([base_url, email, api_password]):
-            raise AuthenticationError(
-                "Not authenticated. Please call freshrss_authenticate first or set environment variables."
-            )
-        
-        client = FreshRSSClient(base_url, email, api_password)
-        await client.authenticate()
-    return client
+    async with authentication_lock:
+        if client is None:
+            base_url = os.getenv("FRESHRSS_URL")
+            email = os.getenv("FRESHRSS_EMAIL")
+            api_password = os.getenv("FRESHRSS_API_PASSWORD")
+
+            if not all([base_url, email, api_password]):
+                raise AuthenticationError("FreshRSS server credentials are incomplete.")
+
+            candidate = FreshRSSClient(base_url, email, api_password)
+            try:
+                await candidate.authenticate()
+            except (Exception, asyncio.CancelledError):
+                await candidate.close()
+                raise
+            client = candidate
+        return client
 
 
 @mcp.tool()
-async def freshrss_authenticate(params: AuthenticateParams) -> Dict[str, Any]:
-    """Authenticate with FreshRSS instance.
-    
-    Uses provided parameters or falls back to environment variables:
-    - FRESHRSS_URL
-    - FRESHRSS_EMAIL  
-    - FRESHRSS_API_PASSWORD
-    """
-    global client
-    
-    # Get credentials
-    base_url = params.base_url or os.getenv("FRESHRSS_URL")
-    email = params.email or os.getenv("FRESHRSS_EMAIL")
-    api_password = params.api_password or os.getenv("FRESHRSS_API_PASSWORD")
-    
-    if not all([base_url, email, api_password]):
-        return {
-            "success": False,
-            "error": "Missing required credentials. Please provide base_url, email, and api_password."
-        }
-    
+async def freshrss_authenticate() -> Dict[str, Any]:
+    """Authenticate with the FreshRSS instance configured on the server."""
     try:
-        # Close existing client if any
-        if client:
-            await client.close()
-        
-        # Create new client
-        client = FreshRSSClient(base_url, email, api_password)
-        auth_response = await client.authenticate()
-        
+        session = await ensure_authenticated()
         return {
             "success": True,
             "message": "Successfully authenticated with FreshRSS",
-            "user": email,
-            "instance": base_url
+            "user": session.email,
+            "instance": session.base_url
         }
-    except Exception as e:
-        logger.error(f"Authentication failed: {e}")
+    except Exception:
+        logger.error("FreshRSS authentication failed")
         return {
             "success": False,
-            "error": str(e)
-        }
-
-
-@mcp.tool()
-async def freshrss_get_token() -> Dict[str, Any]:
-    """Get edit token for write operations. Usually called automatically when needed."""
-    try:
-        client = await ensure_authenticated()
-        token = await client.get_token()
-        return {
-            "success": True,
-            "token": token,
-            "message": "Token retrieved successfully"
-        }
-    except Exception as e:
-        logger.error(f"Failed to get token: {e}")
-        return {
-            "success": False,
-            "error": str(e)
+            "error": "FreshRSS authentication failed. Check the server configuration."
         }
 
 
@@ -169,11 +121,11 @@ async def freshrss_list_folders() -> Dict[str, Any]:
             "folders": folders,
             "count": len(folders)
         }
-    except Exception as e:
-        logger.error(f"Failed to list folders: {e}")
+    except Exception:
+        logger.error("Failed to list folders")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to list folders"
         }
 
 
@@ -202,11 +154,11 @@ async def freshrss_list_subscriptions() -> Dict[str, Any]:
             "subscriptions": subscriptions,
             "count": len(subscriptions)
         }
-    except Exception as e:
-        logger.error(f"Failed to list subscriptions: {e}")
+    except Exception:
+        logger.error("Failed to list subscriptions")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to list subscriptions"
         }
 
 
@@ -242,11 +194,11 @@ async def freshrss_get_unread_count() -> Dict[str, Any]:
             "feeds": feeds,
             "folders": folders
         }
-    except Exception as e:
-        logger.error(f"Failed to get unread counts: {e}")
+    except Exception:
+        logger.error("Failed to get unread counts")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to get unread counts"
         }
 
 
@@ -303,11 +255,11 @@ async def freshrss_get_articles(params: GetArticlesParams) -> Dict[str, Any]:
             "has_more": stream.has_more,
             "continuation": stream.continuation
         }
-    except Exception as e:
-        logger.error(f"Failed to get articles: {e}")
+    except Exception:
+        logger.error("Failed to get articles")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to get articles"
         }
 
 
@@ -323,11 +275,11 @@ async def freshrss_mark_read(params: MarkArticlesParams) -> Dict[str, Any]:
             "message": f"Marked {len(params.article_ids)} article(s) as read",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to mark articles as read: {e}")
+    except Exception:
+        logger.error("Failed to mark articles as read")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to mark articles as read"
         }
 
 
@@ -343,11 +295,11 @@ async def freshrss_mark_unread(params: MarkArticlesParams) -> Dict[str, Any]:
             "message": f"Marked {len(params.article_ids)} article(s) as unread",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to mark articles as unread: {e}")
+    except Exception:
+        logger.error("Failed to mark articles as unread")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to mark articles as unread"
         }
 
 
@@ -363,11 +315,11 @@ async def freshrss_star_article(params: MarkArticlesParams) -> Dict[str, Any]:
             "message": f"Starred {len(params.article_ids)} article(s)",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to star articles: {e}")
+    except Exception:
+        logger.error("Failed to star articles")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to star articles"
         }
 
 
@@ -383,11 +335,11 @@ async def freshrss_unstar_article(params: MarkArticlesParams) -> Dict[str, Any]:
             "message": f"Unstarred {len(params.article_ids)} article(s)",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to unstar articles: {e}")
+    except Exception:
+        logger.error("Failed to unstar articles")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to unstar articles"
         }
 
 
@@ -403,11 +355,11 @@ async def freshrss_add_label(params: AddLabelParams) -> Dict[str, Any]:
             "message": f"Added label '{params.label}' to {len(params.article_ids)} article(s)",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to add label: {e}")
+    except Exception:
+        logger.error("Failed to add label")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to add label"
         }
 
 @mcp.tool()
@@ -422,11 +374,11 @@ async def freshrss_remove_label(params: AddLabelParams) -> Dict[str, Any]:
             "message": f"Removed label '{params.label}' from {len(params.article_ids)} article(s)",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to remove label: {e}")
+    except Exception:
+        logger.error("Failed to remove label")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to remove label"
         }
 
 @mcp.tool()
@@ -445,11 +397,11 @@ async def freshrss_subscribe(params: SubscribeParams) -> Dict[str, Any]:
             "message": f"Successfully subscribed to {params.feed_url}",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to subscribe: {e}")
+    except Exception:
+        logger.error("Failed to subscribe")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to subscribe"
         }
 
 
@@ -465,11 +417,11 @@ async def freshrss_unsubscribe(params: UnsubscribeParams) -> Dict[str, Any]:
             "message": f"Successfully unsubscribed from {params.feed_url}",
             "status": response.status
         }
-    except Exception as e:
-        logger.error(f"Failed to unsubscribe: {e}")
+    except Exception:
+        logger.error("Failed to unsubscribe")
         return {
             "success": False,
-            "error": str(e)
+            "error": "Failed to unsubscribe"
         }
 
 
@@ -488,7 +440,7 @@ def main():
             print("📡 Available endpoints:")
             print(f"   • WebSocket: ws://localhost:{port}/ws")
             print(f"   • Health: http://localhost:{port}/health")
-            print("📋 MCP Tools: 13 tools available for FreshRSS management")
+            print("📋 MCP Tools: 12 tools available for FreshRSS management")
             print("🔧 Configure in Claude Desktop with WebSocket URL")
         elif sys.argv[1] == "--sse":
             transport = "sse"
@@ -518,7 +470,7 @@ def main():
         
         # Show startup logs
         logger.info(f"🚀 FreshRSS MCP Server starting on http://localhost:{port}")
-        logger.info("📋 13 MCP tools loaded for FreshRSS management")
+        logger.info("📋 12 MCP tools loaded for FreshRSS management")
         
         # Use 0.0.0.0 when running in Docker to allow external connections
         host = "0.0.0.0" if os.getenv("DOCKER_CONTAINER", "").lower() == "true" else "localhost"
