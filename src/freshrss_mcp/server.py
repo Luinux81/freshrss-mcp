@@ -438,10 +438,8 @@ def main():
             transport = "streamable-http"
             print(f"🚀 Starting FreshRSS MCP Server on http://localhost:{port}")
             print("📡 Available endpoints:")
-            print(f"   • WebSocket: ws://localhost:{port}/ws")
-            print(f"   • Health: http://localhost:{port}/health")
-            print("📋 MCP Tools: 12 tools available for FreshRSS management")
-            print("🔧 Configure in Claude Desktop with WebSocket URL")
+            print(f"   • MCP (streamable HTTP): http://localhost:{port}/mcp")
+            print("📋 MCP Tools: 13 tools available for FreshRSS management")
         elif sys.argv[1] == "--sse":
             transport = "sse"
             print(f"🚀 Starting FreshRSS MCP Server with SSE on port {port}")
@@ -470,7 +468,7 @@ def main():
         
         # Show startup logs
         logger.info(f"🚀 FreshRSS MCP Server starting on http://localhost:{port}")
-        logger.info("📋 12 MCP tools loaded for FreshRSS management")
+        logger.info("📋 13 MCP tools loaded for FreshRSS management")
         
         # Use 0.0.0.0 when running in Docker to allow external connections
         host = "0.0.0.0" if os.getenv("DOCKER_CONTAINER", "").lower() == "true" else "localhost"
