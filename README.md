@@ -14,16 +14,12 @@ A Model Context Protocol (MCP) server for [FreshRSS](https://www.freshrss.org/),
 
 ## Installation
 
-### Using pip
-
-```bash
-pip install freshrss-mcp
-```
-
 ### From source
 
+Instalación desde el código fuente del fork.
+
 ```bash
-git clone https://github.com/yourusername/freshrss-mcp.git
+git clone https://github.com/Luinux81/freshrss-mcp.git
 cd freshrss-mcp
 python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
@@ -41,6 +37,9 @@ FRESHRSS_URL=https://your-freshrss-instance.com
 FRESHRSS_EMAIL=your-email@example.com
 FRESHRSS_API_PASSWORD=your-api-password
 ```
+
+- El destino (`FRESHRSS_URL`) y las credenciales solo se leen del entorno del servidor; las tools no aceptan URL ni credenciales como parámetros.
+- `LOG_LEVEL` (opcional, por defecto `INFO`): nivel de logs, p. ej. `DEBUG`, `INFO`, `WARNING`.
 
 **Important**: The `FRESHRSS_API_PASSWORD` is NOT your regular FreshRSS password. You need to:
 1. Enable API access in FreshRSS Settings → Authentication
@@ -76,14 +75,13 @@ freshrss-mcp --http
 **Output:**
 ```
 INFO:freshrss_mcp.server:🚀 FreshRSS MCP Server starting on http://localhost:8000
-INFO:freshrss_mcp.server:📋 12 MCP tools loaded for FreshRSS management
+INFO:freshrss_mcp.server:📋 13 MCP tools loaded for FreshRSS management
 INFO:     Uvicorn running on http://localhost:8000 (Press CTRL+C to quit)
 ```
 
-**Available endpoints:**
-- 🌐 **HTTP**: `http://localhost:8000`
-- 🔌 **WebSocket**: `ws://localhost:8000/ws`
-- ❤️ **Health Check**: `http://localhost:8000/health`
+**Endpoint MCP (streamable HTTP):** `http://localhost:8000/mcp`
+
+El puerto 8000 está fijado en el código (`server.py`); no se puede cambiar por variable de entorno ni por argumento. No hay endpoints `/health` ni WebSocket.
 
 #### 3. Server-Sent Events Mode
 ```bash
@@ -239,6 +237,16 @@ await freshrss_add_label({
 })
 ```
 
+#### `freshrss_remove_label`
+Remove a label from one or more articles.
+
+```python
+await freshrss_remove_label({
+    "article_ids": ["tag:google.com,2005:reader/item/..."],
+    "label": "Important"
+})
+```
+
 ### Feed Management
 
 #### `freshrss_subscribe`
@@ -308,7 +316,7 @@ await freshrss_star_article({
 
 ```bash
 # Clone and setup
-git clone https://github.com/yourusername/freshrss-mcp.git
+git clone https://github.com/Luinux81/freshrss-mcp.git
 cd freshrss-mcp
 
 # Create and activate virtual environment
@@ -350,7 +358,7 @@ ruff check src/
 # Test all transport modes
 freshrss-mcp --help
 freshrss-mcp --stdio    # For MCP clients
-freshrss-mcp --http     # HTTP server on port 8000
+freshrss-mcp --http     # HTTP server on port 8000 (fixed)
 freshrss-mcp --sse      # Server-Sent Events
 
 # Test API client directly
