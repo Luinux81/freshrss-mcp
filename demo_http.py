@@ -36,14 +36,13 @@ def demo_http_server():
     print("📋 Server Information:")
     print("   • URL: http://localhost:8000")
     print("   • MCP Endpoint: http://localhost:8000/mcp")
-    print("   • Protocol: Server-Sent Events / WebSocket")
+    print("   • Protocol: Streamable HTTP")
     print("   • Status: RUNNING")
     print()
     
     print("🎯 Usage Options:")
     print("   1. For MCP clients: Connect to http://localhost:8000/mcp")
-    print("   2. For WebSocket: ws://localhost:8000/mcp")
-    print("   3. Server-Sent Events: GET http://localhost:8000/mcp")
+    print("   2. For SSE transport, run instead: freshrss-mcp --sse")
     print()
     
     print("🔧 Claude Desktop Config (HTTP mode):")
