@@ -40,6 +40,7 @@ FRESHRSS_API_PASSWORD=your-api-password
 
 - El destino (`FRESHRSS_URL`) y las credenciales solo se leen del entorno del servidor; las tools no aceptan URL ni credenciales como parámetros.
 - `LOG_LEVEL` (opcional, por defecto `INFO`): nivel de logs, p. ej. `DEBUG`, `INFO`, `WARNING`.
+- `DOCKER_CONTAINER` (opcional): con `true`, el modo `--http` escucha en `0.0.0.0` en lugar de `localhost`. El `Dockerfile` ya la define; fuera de Docker no hace falta. El servidor no autentica a quien se conecta, así que no hay que exponer ese puerto sin un proxy delante.
 
 **Important**: The `FRESHRSS_API_PASSWORD` is NOT your regular FreshRSS password. You need to:
 1. Enable API access in FreshRSS Settings → Authentication

@@ -445,7 +445,8 @@ def main():
             print(f"🚀 Starting FreshRSS MCP Server with SSE on port {port}")
         elif sys.argv[1] == "--stdio":
             transport = "stdio"
-            print("🚀 Starting FreshRSS MCP Server with stdio transport")
+            # stdout is the protocol channel in stdio mode.
+            print("🚀 Starting FreshRSS MCP Server with stdio transport", file=sys.stderr)
         elif sys.argv[1] in ["-h", "--help"]:
             print("FreshRSS MCP Server")
             print("Usage:")
@@ -456,8 +457,16 @@ def main():
             return
     
     # Configure logging level
-    log_level = os.getenv("LOG_LEVEL", "INFO").upper()
-    logging.getLogger().setLevel(getattr(logging, log_level, logging.INFO))
+    requested = os.getenv("LOG_LEVEL", "").strip().upper()
+    log_level = {"WARN": "WARNING", "FATAL": "CRITICAL"}.get(requested, requested)
+    # Uvicorn refuses to start with a level it does not know.
+    if log_level not in ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "TRACE"):
+        log_level = "INFO"
+    # TRACE is Uvicorn's own level (it also traces ASGI messages). Python logging has none,
+    # so the application logs at DEBUG, its most verbose level.
+    logging.getLogger().setLevel(logging.DEBUG if log_level == "TRACE" else getattr(logging, log_level))
+    if requested and log_level == "INFO" and requested != "INFO":
+        logger.warning("Unknown LOG_LEVEL; using INFO")
     
     if transport == "streamable-http":
         # For HTTP transport, we need to set up the server differently
